@@ -917,9 +917,10 @@ function CalculatorView({ uid }: { uid: string }) {
   const { t } = useLang();
   const { isMetric, ftToDisplay } = useUnit();
 
-  // ── 6 input cards + 5 operators ──────────────────────────────────────────
-  const [cards, setCards] = useState<CardState[]>(() => Array.from({ length: 6 }, () => emptyCard()));
-  const [ops,   setOps]   = useState<Op[]>(['+', '+', '+', '+', '+']);
+  // ── 2 input cards + 1 operator; `chain` holds steps already folded into the left result box ──
+  const [cards, setCards] = useState<CardState[]>(() => Array.from({ length: 2 }, () => emptyCard()));
+  const [ops,   setOps]   = useState<Op[]>(['+']);
+  const [chain, setChain] = useState<SessionStep[]>([]);
 
   // ── Result state ──────────────────────────────────────────────────────────
   const [result,   setResult]   = useState<number | null>(null);
@@ -971,8 +972,9 @@ function CalculatorView({ uid }: { uid: string }) {
   const resetCalc = () => { setResult(null); setCalcDone(false); };
 
   const clearAll = () => {
-    setCards(Array.from({ length: 6 }, () => emptyCard()));
-    setOps(['+', '+', '+', '+', '+']);
+    setCards(Array.from({ length: 2 }, () => emptyCard()));
+    setOps(['+']);
+    setChain([]);
     setResult(null);
     setCalcDone(false);
   };
@@ -990,31 +992,55 @@ function CalculatorView({ uid }: { uid: string }) {
     resetCalc();
   };
 
-  // Compute values in feet for each card
+  // Values in feet for the two cards
   const vals = cards.map(c => cardValFt(c, isMetric));
-  const filledCount = vals.filter(v => !isNaN(v)).length;
-  const canCalc = filledCount >= 2 && !calcDone;
+  const chained = chain.length > 0;
+  const chainResult = chain.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
+  const canCalc = (chained || !isNaN(vals[0])) && !isNaN(vals[1]) && !calcDone;
   const resultFif = result !== null ? engToFif(Math.abs(result)) : null;
 
+  const stepFromCard = (c: CardState, v: number, op: Op): SessionStep =>
+    ({ op, mode: c.mode, ft: c.ft, inches: c.inches, frac: c.frac, frL: c.frL, eng: c.eng, val: v });
+
+  // Steps + running result for the current inputs (null if inputs incomplete)
+  const buildSteps = (): { steps: SessionStep[]; res: number } | null => {
+    if (isNaN(vals[1]) || (!chained && isNaN(vals[0]))) return null;
+    const bStep = stepFromCard(cards[1], vals[1], ops[0]);
+    const steps = chained ? [...chain, bStep] : [stepFromCard(cards[0], vals[0], '+'), bStep];
+    const res = steps.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
+    return { steps, res };
+  };
+
   const handleCalculate = () => {
-    if (filledCount < 2) return;
-    let res = NaN;
-    let started = false;
-    const steps: SessionStep[] = [];
-    for (let i = 0; i < 6; i++) {
-      const v = vals[i];
-      if (!isNaN(v)) {
-        const effectiveOp: Op = !started ? '+' : (i > 0 ? ops[i - 1] : '+');
-        if (!started) { res = v; started = true; }
-        else { res = effectiveOp === '+' ? res + v : res - v; }
-        steps.push({ op: effectiveOp, mode: cards[i].mode, ft: cards[i].ft, inches: cards[i].inches, frac: cards[i].frac, frL: cards[i].frL, eng: cards[i].eng, val: v });
-      }
-    }
-    if (isNaN(res)) return;
-    setResult(res);
+    if (!canCalc) return;
+    const b = buildSteps();
+    if (!b) return;
+    setResult(b.res);
     setCalcDone(true);
-    const item: CalcHistItem = { id: genId(), steps, result: res, timestamp: Date.now() };
+    const item: CalcHistItem = { id: genId(), steps: b.steps, result: b.res, timestamp: Date.now() };
     setHistory(prev => [item, ...prev].slice(0, MAX_HIST));
+  };
+
+  // Fold current result into the left box and open a fresh right-hand input
+  const handleAddMore = () => {
+    if (!canCalc) return;
+    const b = buildSteps();
+    if (!b) return;
+    setChain(b.steps);
+    setCards(prev => [prev[0], emptyCard()]);
+    setOps(['+']);
+    resetCalc();
+  };
+
+  // Pencil on the left result box: unfold the last step back into editable inputs
+  const handleEditChain = () => {
+    if (chain.length < 2) return;
+    const last = chain[chain.length - 1];
+    const rest = chain.slice(0, -1);
+    setCards(prev => [rest.length === 1 ? stepToCard(rest[0]) : prev[0], stepToCard(last)]);
+    setOps([last.op]);
+    setChain(rest.length === 1 ? [] : rest);
+    resetCalc();
   };
 
   const handleDeleteAll = () => {
@@ -1025,34 +1051,41 @@ function CalculatorView({ uid }: { uid: string }) {
     });
   };
 
-  const handleEditItem = (item: CalcHistItem) => {
-    const newCards: CardState[] = Array.from({ length: 6 }, () => emptyCard());
-    const newOps: Op[] = ['+', '+', '+', '+', '+'];
-    item.steps.slice(0, 6).forEach((step, idx) => {
-      const c: CardState = { ...emptyCard(), mode: step.mode };
-      if (step.mode === 'fif') {
-        if (isMetric) {
-          if (!isNaN(step.val) && step.val > 0) {
-            const totalM = step.val * FT_TO_M;
-            const wholeM = Math.floor(totalM);
-            const remM   = totalM - wholeM;
-            c.mt = String(wholeM); c.cm = Math.floor(remM * 100); c.mm = Math.round((remM * 100 - c.cm) * 10);
-          }
-        } else if (step.ft !== '') {
-          // step was saved in imperial mode — use saved fields directly
-          c.ft = step.ft; c.inches = step.inches; c.frac = step.frac; c.frL = step.frL;
-        } else if (!isNaN(step.val)) {
-          // step was saved in metric mode — reconstruct imperial FIF from foot value
-          const fif = engToFif(step.val);
-          c.ft = String(fif.feet); c.inches = fif.inches;
-          c.frac = fracLblToDecimal(fif.fracLbl); c.frL = fif.fracLbl;
+  // Rebuild an input card from a saved step (works for steps saved in either unit system)
+  const stepToCard = (step: SessionStep): CardState => {
+    const c: CardState = { ...emptyCard(), mode: step.mode };
+    if (step.mode === 'fif') {
+      if (isMetric) {
+        if (!isNaN(step.val) && step.val > 0) {
+          const totalM = step.val * FT_TO_M;
+          const wholeM = Math.floor(totalM);
+          const remM   = totalM - wholeM;
+          c.mt = String(wholeM); c.cm = Math.floor(remM * 100); c.mm = Math.round((remM * 100 - c.cm) * 10);
         }
-      } else { c.eng = step.eng; }
-      newCards[idx] = c;
-      if (idx > 0) newOps[idx - 1] = step.op;
-    });
-    setCards(newCards);
-    setOps(newOps);
+      } else if (step.ft !== '') {
+        c.ft = step.ft; c.inches = step.inches; c.frac = step.frac; c.frL = step.frL;
+      } else if (!isNaN(step.val)) {
+        const fif = engToFif(step.val);
+        c.ft = String(fif.feet); c.inches = fif.inches;
+        c.frac = fracLblToDecimal(fif.fracLbl); c.frL = fif.fracLbl;
+      }
+    } else { c.eng = step.eng; }
+    return c;
+  };
+
+  // Load a history item: last step goes to the right card; earlier steps fold into the left box
+  const handleEditItem = (item: CalcHistItem) => {
+    const steps = item.steps;
+    if (steps.length < 2) return;
+    const last = steps[steps.length - 1];
+    if (steps.length === 2) {
+      setCards([stepToCard(steps[0]), stepToCard(last)]);
+      setChain([]);
+    } else {
+      setCards([emptyCard(), stepToCard(last)]);
+      setChain(steps.slice(0, -1));
+    }
+    setOps([last.op]);
     resetCalc();
   };
 
@@ -1068,44 +1101,37 @@ function CalculatorView({ uid }: { uid: string }) {
     <>
       <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 8, display: 'flex', flexDirection: 'column', gap: 5, width: '100%', boxSizing: 'border-box' }}>
 
-        {/* ── Row 1: Cards 0–2 ── */}
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: 3, minWidth: 0 }}>
-          <ValueCard idx={0} card={cards[0]} onUpdate={p => updateCard(0, p)} onClear={() => clearCard(0)} />
+        {/* ── Input row: [left card | left result box] ± [right card] ── */}
+        <div style={{ display: 'flex', alignItems: 'stretch', gap: 6, minWidth: 0 }}>
+          {chained ? (
+            <div style={{ flex: 1, minWidth: 0, backgroundColor: DARK, borderRadius: 7, border: `1.5px solid ${GOLD}`, padding: '3px 2px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4, position: 'relative', overflow: 'hidden' }}>
+              <button
+                aria-label="Edit calculation"
+                title="Edit"
+                onClick={handleEditChain}
+                style={{ position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+              >✏️</button>
+              <span style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: 1.2, textTransform: 'uppercase' as const }}>{t('result')}</span>
+              <span style={{ fontSize: 16, fontWeight: 800, color: '#fff', fontFamily: 'monospace', whiteSpace: 'nowrap' as const }}>
+                {ftToDisplay(chainResult).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
+              </span>
+              {isMetric ? (() => {
+                const totalM = Math.abs(ftToDisplay(chainResult));
+                const wholeM = Math.floor(totalM);
+                const remM   = totalM - wholeM;
+                const cm     = Math.floor(remM * 100);
+                const mm     = Math.round((remM * 100 - cm) * 10);
+                return <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: 'monospace', whiteSpace: 'nowrap' as const }}>{chainResult < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2,'0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
+              })() : (() => {
+                const f = engToFif(Math.abs(chainResult));
+                return <StackedFraction feet={f.feet} inches={f.inches} fracLbl={f.fracLbl} negative={chainResult < 0} color="#fff" size={13} />;
+              })()}
+            </div>
+          ) : (
+            <ValueCard idx={0} card={cards[0]} onUpdate={p => updateCard(0, p)} onClear={() => clearCard(0)} />
+          )}
           <OpColumn opIdx={0} ops={ops} onToggle={toggleOp} />
           <ValueCard idx={1} card={cards[1]} onUpdate={p => updateCard(1, p)} onClear={() => clearCard(1)} />
-          <OpColumn opIdx={1} ops={ops} onToggle={toggleOp} />
-          <ValueCard idx={2} card={cards[2]} onUpdate={p => updateCard(2, p)} onClear={() => clearCard(2)} />
-        </div>
-
-        {/* ── Inter-row operator (op[2]: between Card 2 and Card 3) ── */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <div style={{ flex: 1, height: 1, backgroundColor: BORDER }} />
-          <div style={{ display: 'flex', gap: 3 }}>
-            {(['+', '-'] as Op[]).map(o => (
-              <button key={o} onClick={() => toggleOp(2, o)}
-                style={{
-                  width: 28, height: 22, borderRadius: 5,
-                  border: `1.5px solid ${ops[2] === o ? GOLD : BORDER}`,
-                  backgroundColor: ops[2] === o ? NAVY : CARD,
-                  color: ops[2] === o ? '#fff' : TEXT_S,
-                  fontSize: o === '+' ? 15 : 18, fontWeight: 900,
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontFamily: 'monospace', lineHeight: 1, padding: 0,
-                  transition: 'background-color 0.15s, border-color 0.15s',
-                }}
-              >{o === '+' ? '+' : '−'}</button>
-            ))}
-          </div>
-          <div style={{ flex: 1, height: 1, backgroundColor: BORDER }} />
-        </div>
-
-        {/* ── Row 2: Cards 3–5 ── */}
-        <div style={{ display: 'flex', alignItems: 'stretch', gap: 3, minWidth: 0 }}>
-          <ValueCard idx={3} card={cards[3]} onUpdate={p => updateCard(3, p)} onClear={() => clearCard(3)} />
-          <OpColumn opIdx={3} ops={ops} onToggle={toggleOp} />
-          <ValueCard idx={4} card={cards[4]} onUpdate={p => updateCard(4, p)} onClear={() => clearCard(4)} />
-          <OpColumn opIdx={4} ops={ops} onToggle={toggleOp} />
-          <ValueCard idx={5} card={cards[5]} onUpdate={p => updateCard(5, p)} onClear={() => clearCard(5)} />
         </div>
 
         {/* ── Result + Clear All row ── */}
@@ -1157,6 +1183,20 @@ function CalculatorView({ uid }: { uid: string }) {
           }}
           onClick={handleCalculate}
         >{t('calculate')}</button>
+
+        {/* ── Calculate and add one more value ── */}
+        <button
+          style={{
+            width: '100%', height: 34,
+            backgroundColor: canCalc ? CARD : SURFACE,
+            border: `2px solid ${canCalc ? NAVY : BORDER}`,
+            borderRadius: 8, color: canCalc ? NAVY : TEXT_D,
+            fontSize: 14, fontWeight: 800, letterSpacing: 0.3,
+            cursor: canCalc ? 'pointer' : 'default',
+            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
+          }}
+          onClick={handleAddMore}
+        >＋ {t('calcAddMore')}</button>
 
         {/* ── Recent Calculations ── */}
         {history.length > 0 && (
