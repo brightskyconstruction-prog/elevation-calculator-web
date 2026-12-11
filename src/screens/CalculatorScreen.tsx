@@ -138,12 +138,13 @@ function StackedFraction({ feet, inches, fracLbl, negative = false, color = '#ff
 
 
 // ─── Step value node (FIF or decimal, inline) ────────────────────────────────
-function StepValueNode({ step, size = 13 }: { step: SessionStep; size?: number }) {
+function StepValueNode({ step, size = 13, light = false }: { step: SessionStep; size?: number; light?: boolean }) {
+  const col = light ? '#fff' : NAVY;
   const { isMetric, ftToDisplay } = useUnit();
   if (step.mode === 'eng') {
     const dispVal = ftToDisplay(Math.abs(parseFloat(step.eng) || 0));
     return (
-      <span style={{ fontSize: size, fontWeight: 700, color: NAVY, fontFamily: 'monospace' }}>
+      <span style={{ fontSize: size, fontWeight: 700, color: col, fontFamily: 'monospace' }}>
         {dispVal.toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
       </span>
     );
@@ -156,7 +157,7 @@ function StepValueNode({ step, size = 13 }: { step: SessionStep; size?: number }
     const cm     = Math.floor(remM * 100);
     const mm     = Math.round((remM * 100 - cm) * 10);
     return (
-      <span style={{ fontSize: size, fontWeight: 700, color: NAVY, fontFamily: 'monospace' }}>
+      <span style={{ fontSize: size, fontWeight: 700, color: col, fontFamily: 'monospace' }}>
         {wholeM}m {String(cm).padStart(2,'0')}cm{mm > 0 ? ` ${mm}mm` : ''}
       </span>
     );
@@ -168,7 +169,7 @@ function StepValueNode({ step, size = 13 }: { step: SessionStep; size?: number }
       feet={fif.feet}
       inches={fif.inches}
       fracLbl={fif.fracLbl}
-      color={NAVY} size={size}
+      color={col} size={size}
     />
   );
 }
@@ -830,8 +831,8 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
   const [ftFocused,  setFtFocused]  = useState(false);
   const [mtFocused,  setMtFocused]  = useState(false);
 
-  const selSt = { width: '100%', height: 26, border: 'none', backgroundColor: SURFACE, fontSize: 13, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
-  const inpSt = { height: 26, border: 'none', backgroundColor: '#fff', fontSize: 14, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, width: '100%', boxSizing: 'border-box' as const };
+  const selSt = { width: '100%', height: 34, border: 'none', backgroundColor: SURFACE, fontSize: 15, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
+  const inpSt = { height: 34, border: 'none', backgroundColor: '#fff', fontSize: 17, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, width: '100%', boxSizing: 'border-box' as const };
   const div1  = { height: 1, backgroundColor: '#8C8C8C', flexShrink: 0 as const };
 
   return (
@@ -873,7 +874,7 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
           </div>
         )
       ) : (
-        <input style={{ flex: 1, minHeight: 36, borderRadius: 4, border: `1.5px solid ${GOLD}`, backgroundColor: '#fff', fontSize: 16, fontWeight: 700, color: '#1A2D35', textAlign: 'center', outline: 'none', width: '100%', boxSizing: 'border-box' as const }}
+        <input style={{ flex: 1, minHeight: 60, borderRadius: 4, border: `1.5px solid ${GOLD}`, backgroundColor: '#fff', fontSize: 19, fontWeight: 700, color: '#1A2D35', textAlign: 'center', outline: 'none', width: '100%', boxSizing: 'border-box' as const }}
           value={card.eng} onChange={e => onUpdate({ eng: e.target.value })}
           inputMode="decimal" enterKeyHint="done"
           placeholder={engFocused ? '' : '0.00'}
@@ -891,15 +892,15 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
 function OpColumn({ opIdx, ops, onToggle }: { opIdx: number; ops: Op[]; onToggle: (idx: number, op: Op) => void }) {
   const cur = ops[opIdx];
   return (
-    <div style={{ width: 26, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+    <div style={{ width: 40, flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
       {(['+', '-'] as Op[]).map(o => (
         <button key={o} onClick={() => onToggle(opIdx, o)}
           style={{
-            width: 26, height: 26, borderRadius: 6,
+            width: 38, height: 38, borderRadius: 8,
             border: `2px solid ${cur === o ? GOLD : BORDER}`,
             backgroundColor: cur === o ? NAVY : CARD,
             color: cur === o ? '#fff' : TEXT_S,
-            fontSize: o === '+' ? 18 : 22, fontWeight: 900,
+            fontSize: o === '+' ? 26 : 32, fontWeight: 900,
             cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
             fontFamily: 'monospace', lineHeight: 1, padding: 0,
             transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
@@ -995,8 +996,8 @@ function CalculatorView({ uid }: { uid: string }) {
   // Values in feet for the two cards
   const vals = cards.map(c => cardValFt(c, isMetric));
   const chained = chain.length > 0;
-  const chainResult = chain.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
-  const canCalc = (chained || !isNaN(vals[0])) && !isNaN(vals[1]) && !calcDone;
+  const canAdd  = (chained || !isNaN(vals[0])) && !isNaN(vals[1]);
+  const canCalc = canAdd && !calcDone;
   const resultFif = result !== null ? engToFif(Math.abs(result)) : null;
 
   const stepFromCard = (c: CardState, v: number, op: Op): SessionStep =>
@@ -1023,7 +1024,7 @@ function CalculatorView({ uid }: { uid: string }) {
 
   // Fold current result into the left box and open a fresh right-hand input
   const handleAddMore = () => {
-    if (!canCalc) return;
+    if (!canAdd) return;
     const b = buildSteps();
     if (!b) return;
     setChain(b.steps);
@@ -1111,21 +1112,14 @@ function CalculatorView({ uid }: { uid: string }) {
                 onClick={handleEditChain}
                 style={{ position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
               >✏️</button>
-              <span style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.65)', letterSpacing: 1.2, textTransform: 'uppercase' as const }}>{t('result')}</span>
-              <span style={{ fontSize: 16, fontWeight: 800, color: '#fff', fontFamily: 'monospace', whiteSpace: 'nowrap' as const }}>
-                {ftToDisplay(chainResult).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
-              </span>
-              {isMetric ? (() => {
-                const totalM = Math.abs(ftToDisplay(chainResult));
-                const wholeM = Math.floor(totalM);
-                const remM   = totalM - wholeM;
-                const cm     = Math.floor(remM * 100);
-                const mm     = Math.round((remM * 100 - cm) * 10);
-                return <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: 'monospace', whiteSpace: 'nowrap' as const }}>{chainResult < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2,'0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
-              })() : (() => {
-                const f = engToFif(Math.abs(chainResult));
-                return <StackedFraction feet={f.feet} inches={f.inches} fracLbl={f.fracLbl} negative={chainResult < 0} color="#fff" size={13} />;
-              })()}
+              <div style={{ display: 'flex', flexWrap: 'wrap' as const, alignItems: 'center', justifyContent: 'center', gap: '6px 4px', padding: '30px 6px 6px', width: '100%', boxSizing: 'border-box' as const, maxHeight: 150, overflowY: 'auto' }}>
+                {chain.map((step, i) => (
+                  <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' as const }}>
+                    {i > 0 && <span style={{ fontSize: 17, fontWeight: 800, color: GOLD, padding: '0 2px' }}>{step.op === '+' ? '+' : '−'}</span>}
+                    <StepValueNode step={step} size={14} light />
+                  </span>
+                ))}
+              </div>
             </div>
           ) : (
             <ValueCard idx={0} card={cards[0]} onUpdate={p => updateCard(0, p)} onClear={() => clearCard(0)} />
@@ -1188,11 +1182,11 @@ function CalculatorView({ uid }: { uid: string }) {
         <button
           style={{
             width: '100%', height: 34,
-            backgroundColor: canCalc ? CARD : SURFACE,
-            border: `2px solid ${canCalc ? NAVY : BORDER}`,
-            borderRadius: 8, color: canCalc ? NAVY : TEXT_D,
+            backgroundColor: canAdd ? CARD : SURFACE,
+            border: `2px solid ${canAdd ? NAVY : BORDER}`,
+            borderRadius: 8, color: canAdd ? NAVY : TEXT_D,
             fontSize: 14, fontWeight: 800, letterSpacing: 0.3,
-            cursor: canCalc ? 'pointer' : 'default',
+            cursor: canAdd ? 'pointer' : 'default',
             transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
           }}
           onClick={handleAddMore}
