@@ -390,7 +390,6 @@ function AllCalcsModal({ history, onClose, onDeleteAll, onViewFull, onEdit, onDe
   onDeleteItem: (item: CalcHistItem) => void;
 }) {
   const { t } = useLang();
-  const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', zIndex: 300 }}>
       <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', backgroundColor: SCREEN, display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
@@ -402,24 +401,23 @@ function AllCalcsModal({ history, onClose, onDeleteAll, onViewFull, onEdit, onDe
           {history.length === 0 && <p style={{ textAlign: 'center', color: TEXT_D, padding: 32 }}>{t('noCalcsYet')}</p>}
           {history.map((item, i) => (
             <div key={item.id} style={{ backgroundColor: CARD, borderRadius: 10, border: `1px solid ${BORDER}`, padding: '10px 12px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
-              {/* Card header: number badge + ⋮ menu */}
+              {/* Card header: number badge + action icons */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                 <span style={{ backgroundColor: BLUE_D, borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 800, color: BLUE_A }}>#{i + 1}</span>
-                <div style={{ position: 'relative' }}>
-                  <button
-                    style={{ width: 28, height: 28, borderRadius: 6, backgroundColor: menuOpenId === item.id ? SURFACE : 'transparent', border: `1px solid ${menuOpenId === item.id ? BORDER : 'transparent'}`, fontSize: 16, fontWeight: 900, color: TEXT_S, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', letterSpacing: '-1px', lineHeight: 1, padding: 0 }}
-                    onClick={e => { e.stopPropagation(); setMenuOpenId(menuOpenId === item.id ? null : item.id); }}
-                  >⋮</button>
-                  {menuOpenId === item.id && (
-                    <div style={{ position: 'absolute', right: 0, top: 32, zIndex: 50, backgroundColor: CARD, borderRadius: 8, border: `1px solid ${BORDER}`, boxShadow: '0 6px 20px rgba(0,0,0,0.14)', minWidth: 180, overflow: 'hidden' }}>
-                      <button style={{ width: '100%', padding: '10px 14px', border: 'none', borderBottom: `1px solid ${BORDER}`, backgroundColor: 'transparent', textAlign: 'left' as const, fontSize: 13, fontWeight: 700, color: NAVY, cursor: 'pointer' }}
-                        onClick={() => { setMenuOpenId(null); onViewFull(item); }}>🔍 {t('viewFullCalcBtn')}</button>
-                      <button style={{ width: '100%', padding: '10px 14px', border: 'none', borderBottom: `1px solid ${BORDER}`, backgroundColor: 'transparent', textAlign: 'left' as const, fontSize: 13, fontWeight: 700, color: NAVY, cursor: 'pointer' }}
-                        onClick={() => { setMenuOpenId(null); onEdit(item); }}>✏️ {t('editCalcBtn')}</button>
-                      <button style={{ width: '100%', padding: '10px 14px', border: 'none', backgroundColor: 'transparent', textAlign: 'left' as const, fontSize: 13, fontWeight: 700, color: '#C0392B', cursor: 'pointer' }}
-                        onClick={() => { setMenuOpenId(null); onDeleteItem(item); }}>🗑️ {t('deleteCalcBtn')}</button>
-                    </div>
-                  )}
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {([
+                    { key: 'view', label: t('viewFullCalcBtn'), color: NAVY, bg: '#EEF4FF', bd: '#BFDBFE', onClick: () => onViewFull(item),
+                      icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="15 3 21 3 21 9" /><polyline points="9 21 3 21 3 15" /><line x1="21" y1="3" x2="14" y2="10" /><line x1="3" y1="21" x2="10" y2="14" /></svg> },
+                    { key: 'edit', label: t('editCalcBtn'), color: '#B45309', bg: '#FFF7E6', bd: '#F5D9A6', onClick: () => onEdit(item),
+                      icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg> },
+                    { key: 'del', label: t('deleteCalcBtn'), color: '#C0392B', bg: '#FDECEC', bd: '#F5B5B5', onClick: () => onDeleteItem(item),
+                      icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg> },
+                  ]).map(btn => (
+                    <button key={btn.key} title={btn.label} aria-label={btn.label}
+                      style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: btn.bg, border: `1px solid ${btn.bd}`, color: btn.color, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                      onClick={btn.onClick}
+                    >{btn.icon}</button>
+                  ))}
                 </div>
               </div>
               <CompactCalcRow item={item} />
@@ -434,8 +432,6 @@ function AllCalcsModal({ history, onClose, onDeleteAll, onViewFull, onEdit, onDe
           </div>
         )}
       </div>
-      {/* Close ⋮ when tapping outside */}
-      {menuOpenId && <div style={{ position: 'fixed', inset: 0, zIndex: 40 }} onClick={() => setMenuOpenId(null)} />}
     </div>
   );
 }
