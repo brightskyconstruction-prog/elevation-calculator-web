@@ -882,7 +882,7 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       )}
       {/* Clear */}
-      <button style={{ height: 16, backgroundColor: '#FDECEC', border: `1px solid #F5B5B5`, borderRadius: 3, fontSize: 9, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', flexShrink: 0, letterSpacing: 0.1 }}
+      <button style={{ height: 28, backgroundColor: '#FDECEC', border: `1px solid #F5B5B5`, borderRadius: 4, fontSize: 12, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', flexShrink: 0, letterSpacing: 0.1 }}
         onClick={onClear}>✕ Clear</button>
     </div>
   );
@@ -966,8 +966,7 @@ function CalculatorView({ uid }: { uid: string }) {
         return { ...card, ft: String(fif.feet), inches: fif.inches, frac: fracLblToDecimal(fif.fracLbl), frL: fif.fracLbl };
       }
     }));
-    setResult(null);
-    setCalcDone(false);
+    // result is stored in feet and re-rendered in the new unit, so keep it
   }, [isMetric]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetCalc = () => { setResult(null); setCalcDone(false); };
