@@ -1164,33 +1164,34 @@ function CalculatorView({ uid }: { uid: string }) {
         </button>
         </div>{/* end result row */}
 
-        {/* ── Calculate ── */}
-        <button
-          style={{
-            width: '100%', height: 36,
-            backgroundColor: canCalc ? NAVY : '#8A9BB5',
-            border: `2px solid ${canCalc ? GOLD : '#B0C0D4'}`,
-            borderRadius: 8, color: '#fff',
-            fontSize: 17, fontWeight: 800, letterSpacing: 1.5,
-            cursor: canCalc ? 'pointer' : 'default',
-            transition: 'background-color 0.15s, border-color 0.15s',
-          }}
-          onClick={handleCalculate}
-        >{t('calculate')}</button>
-
-        {/* ── Calculate and add one more value ── */}
-        <button
-          style={{
-            width: '100%', height: 34,
-            backgroundColor: canAdd ? CARD : SURFACE,
-            border: `2px solid ${canAdd ? NAVY : BORDER}`,
-            borderRadius: 8, color: canAdd ? NAVY : TEXT_D,
-            fontSize: 14, fontWeight: 800, letterSpacing: 0.3,
-            cursor: canAdd ? 'pointer' : 'default',
-            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
-          }}
-          onClick={handleAddMore}
-        >＋ {t('calcAddMore')}</button>
+        {/* ── Calculate / OR / Count one more ── */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <button
+            style={{
+              flex: 1, minWidth: 0, height: 52, padding: '0 6px',
+              backgroundColor: canCalc ? NAVY : '#8A9BB5',
+              border: `2px solid ${canCalc ? GOLD : '#B0C0D4'}`,
+              borderRadius: 8, color: '#fff',
+              fontSize: 14, fontWeight: 800, letterSpacing: 0.3, lineHeight: 1.2,
+              cursor: canCalc ? 'pointer' : 'default',
+              transition: 'background-color 0.15s, border-color 0.15s',
+            }}
+            onClick={handleCalculate}
+          >{t('calculate')}</button>
+          <span style={{ fontSize: 12, fontWeight: 800, color: TEXT_S, letterSpacing: 0.5, flexShrink: 0 }}>{t('calcOr')}</span>
+          <button
+            style={{
+              flex: 1, minWidth: 0, height: 52, padding: '0 6px',
+              backgroundColor: canAdd ? CARD : SURFACE,
+              border: `2px solid ${canAdd ? NAVY : BORDER}`,
+              borderRadius: 8, color: canAdd ? NAVY : TEXT_D,
+              fontSize: 14, fontWeight: 800, letterSpacing: 0.3, lineHeight: 1.2,
+              cursor: canAdd ? 'pointer' : 'default',
+              transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
+            }}
+            onClick={handleAddMore}
+          >{t('calcAddMore')}</button>
+        </div>
 
         {/* ── Recent Calculations ── */}
         {history.length > 0 && (
