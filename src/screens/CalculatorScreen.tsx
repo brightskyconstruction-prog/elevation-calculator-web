@@ -1107,7 +1107,7 @@ function CalculatorView({ uid }: { uid: string }) {
                 onClick={handleEditChain}
                 style={{ position: 'absolute', top: 4, right: 4, width: 26, height: 26, borderRadius: 13, border: '1px solid rgba(255,255,255,0.35)', backgroundColor: 'rgba(255,255,255,0.15)', color: '#fff', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
               >✏️</button>
-              <div style={{ display: 'flex', flexWrap: 'wrap' as const, alignItems: 'center', justifyContent: 'center', gap: '6px 4px', padding: '30px 6px 6px', width: '100%', boxSizing: 'border-box' as const, maxHeight: 150, overflowY: 'auto' }}>
+              <div style={{ display: 'flex', flexDirection: 'column' as const, alignItems: 'center', justifyContent: 'center', gap: 8, padding: '30px 6px 6px', width: '100%', flex: 1, boxSizing: 'border-box' as const, maxHeight: 150, overflowY: 'auto' }}>
                 {chain.map((step, i) => (
                   <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' as const }}>
                     {i > 0 && <span style={{ fontSize: 17, fontWeight: 800, color: GOLD, padding: '0 2px' }}>{step.op === '+' ? '+' : '−'}</span>}
