@@ -790,8 +790,9 @@ function cardValFt(card: CardState, isMetric: boolean): number {
     if (mt === 0 && card.cm === 0 && card.mm === 0) return NaN;
     return (mt + card.cm / 100 + card.mm / 1000) / FT_TO_M;
   }
-  if (card.ft === '') return NaN;
-  const f = parseFloat(card.ft);
+  // Feet may be left empty when inches and/or a fraction are entered
+  if (card.ft === '' && card.inches === 0 && card.frac === 0) return NaN;
+  const f = card.ft === '' ? 0 : parseFloat(card.ft);
   if (isNaN(f) || f < 0) return NaN;
   return f + card.inches / 12 + card.frac / 12;
 }
@@ -803,7 +804,7 @@ function ModeToggleCompact({ mode, onChange }: { mode: Mode; onChange: (m: Mode)
     <div style={{ display: 'flex', flexDirection: 'column', borderRadius: 3, border: `1px solid ${BORDER}`, overflow: 'hidden', flexShrink: 0 }}>
       {(['eng', 'fif'] as Mode[]).map(m => (
         <button key={m} style={{
-          height: 18, border: 'none', cursor: 'pointer', fontSize: 12, fontWeight: 800,
+          height: 24, border: 'none', cursor: 'pointer', fontSize: 15, fontWeight: 800,
           letterSpacing: 0.1, color: mode === m ? '#fff' : TEXT_S,
           backgroundColor: mode === m ? NAVY : SURFACE,
           transition: 'background-color 0.12s, color 0.12s',
@@ -827,8 +828,8 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
   const [ftFocused,  setFtFocused]  = useState(false);
   const [mtFocused,  setMtFocused]  = useState(false);
 
-  const selSt = { width: '100%', height: 34, border: 'none', backgroundColor: SURFACE, fontSize: 15, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
-  const inpSt = { height: 34, border: 'none', backgroundColor: '#fff', fontSize: 17, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, width: '100%', boxSizing: 'border-box' as const };
+  const selSt = { width: '100%', height: 38, border: 'none', backgroundColor: SURFACE, fontSize: 18, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
+  const inpSt = { height: 38, border: 'none', backgroundColor: '#fff', fontSize: 21, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, width: '100%', boxSizing: 'border-box' as const };
   const div1  = { height: 1, backgroundColor: '#8C8C8C', flexShrink: 0 as const };
 
   return (
@@ -870,7 +871,7 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
           </div>
         )
       ) : (
-        <input style={{ flex: 1, minHeight: 60, borderRadius: 4, border: `1.5px solid ${GOLD}`, backgroundColor: '#fff', fontSize: 19, fontWeight: 700, color: '#1A2D35', textAlign: 'center', outline: 'none', width: '100%', boxSizing: 'border-box' as const }}
+        <input style={{ flex: 1, minHeight: 60, borderRadius: 4, border: `1.5px solid ${GOLD}`, backgroundColor: '#fff', fontSize: 23, fontWeight: 700, color: '#1A2D35', textAlign: 'center', outline: 'none', width: '100%', boxSizing: 'border-box' as const }}
           value={card.eng} onChange={e => onUpdate({ eng: e.target.value })}
           inputMode="decimal" enterKeyHint="done"
           placeholder={engFocused ? '' : '0.00'}
@@ -878,7 +879,7 @@ function ValueCard({ idx: _idx, card, onUpdate, onClear }: {
           onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       )}
       {/* Clear */}
-      <button style={{ height: 28, backgroundColor: '#FDECEC', border: `1px solid #F5B5B5`, borderRadius: 4, fontSize: 12, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', flexShrink: 0, letterSpacing: 0.1 }}
+      <button style={{ height: 32, backgroundColor: '#FDECEC', border: `1px solid #F5B5B5`, borderRadius: 4, fontSize: 15, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', flexShrink: 0, letterSpacing: 0.1 }}
         onClick={onClear}>✕ Clear</button>
     </div>
   );
@@ -1151,15 +1152,6 @@ function CalculatorView({ uid }: { uid: string }) {
     setSheet({ steps: b.steps, res: b.res, ts: item.timestamp! });
   };
 
-  // Fold current values into the chain and open a fresh wide input
-  const handleAddMore = () => {
-    const b = buildSteps();
-    if (!b) return;
-    setChain(b.steps);
-    setCards(prev => [prev[0], emptyCard()]);
-    setOps(['+']);
-  };
-
   // From the sheet: keep its working and ask for one more value
   const handleAddMoreFromSheet = () => {
     if (!sheet) return;
@@ -1253,9 +1245,6 @@ function CalculatorView({ uid }: { uid: string }) {
       onClick={clearAll}>✕ {t('calcClearAll')}</button>
   );
 
-  // Earlier entries only while a sheet is open (its own entry is already the one on screen)
-  const recentItems = history.filter(h => !(sheet && h.id === editingId)).slice(0, 1);
-
   return (
     <>
       <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, width: '100%', boxSizing: 'border-box' }}>
@@ -1271,6 +1260,9 @@ function CalculatorView({ uid }: { uid: string }) {
               <ValueCard idx={0} card={cards[0]} onUpdate={p => updateCard(0, p)} onClear={() => clearCard(0)} />
               <OpColumn opIdx={0} ops={ops} onToggle={toggleOp} />
               <ValueCard idx={1} card={cards[1]} onUpdate={p => updateCard(1, p)} onClear={() => clearCard(1)} />
+              <button aria-label={t('calculate')} title={t('calculate')}
+                style={{ width: 46, flexShrink: 0, borderRadius: 10, backgroundColor: canAdd ? NAVY : '#8A9BB5', border: `2px solid ${canAdd ? GOLD : '#B0C0D4'}`, color: '#fff', fontSize: 38, fontWeight: 900, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: canAdd ? 'pointer' : 'default', transition: 'background-color 0.15s, border-color 0.15s' }}
+                onClick={() => { if (canAdd) handleCalculate(); }}>=</button>
             </div>
           </>
         )}
@@ -1312,36 +1304,16 @@ function CalculatorView({ uid }: { uid: string }) {
           </>
         )}
 
-        {/* ── Calculate / OR / Count one more (input + chain views) ── */}
-        {view !== 'sheet' && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <button style={actionBtn(canAdd, true)} onClick={() => { if (canAdd) handleCalculate(); }}>
-              {view === 'chain' ? t('calcCalcTotal') : t('calculate')}
-            </button>
-            <span style={{ fontSize: 12, fontWeight: 800, color: TEXT_S, letterSpacing: 0.5, flexShrink: 0 }}>{t('calcOr')}</span>
-            <button style={actionBtn(canAdd, false)} onClick={() => { if (canAdd) handleAddMore(); }}>{t('calcAddMore')}</button>
-          </div>
+        {/* ── Chain view: = Calculate total ── */}
+        {view === 'chain' && (
+          <button style={actionBtn(canAdd, true)} onClick={() => { if (canAdd) handleCalculate(); }}>
+            = {t('calcCalcTotal')}
+          </button>
         )}
 
-        {/* ── Recent Calculations ── */}
-        {view !== 'chain' && recentItems.length > 0 && (
-          <div style={{ backgroundColor: CARD, borderRadius: 8, border: `1px solid ${BORDER}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '6px 10px', backgroundColor: SURFACE, borderBottom: `1px solid ${BORDER}`, borderTopLeftRadius: 8, borderTopRightRadius: 8 }}>
-              <span style={{ fontSize: 13, fontWeight: 800, color: TEXT_P, letterSpacing: 0.7 }}>{t('recentCalcs')}</span>
-              <button style={{ backgroundColor: BLUE_D, borderRadius: 4, padding: '3px 8px', border: `1px solid ${BLUE}`, fontSize: 11, fontWeight: 700, color: BLUE_A, cursor: 'pointer' }}
-                onClick={() => setShowAllCalcs(true)}>{t('allCalcs')}</button>
-            </div>
-            {recentItems.map(item => (
-              <button
-                key={item.id}
-                style={{ display: 'block', width: '100%', padding: '7px 10px', background: 'none', border: 'none', textAlign: 'left' as const, cursor: 'pointer' }}
-                onClick={() => setViewFullItem(item)}
-              >
-                <CompactCalcRow item={item} />
-              </button>
-            ))}
-          </div>
-        )}
+        {/* ── All Calculations ── */}
+        <button style={{ height: 42, backgroundColor: BLUE_D, border: `1px solid ${BLUE}`, borderRadius: 8, fontSize: 14, fontWeight: 800, color: BLUE_A, cursor: 'pointer' }}
+          onClick={() => setShowAllCalcs(true)}>{t('allCalcs')}</button>
       </div>
 
       {showAllCalcs && (
