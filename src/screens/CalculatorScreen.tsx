@@ -918,20 +918,19 @@ function BackButton({ onClick, label, disabled = false }: { onClick: () => void;
   );
 }
 
-function OpRow({ op, onChange, onEquals, equalsEnabled, hideOps = false }: {
-  op: Op; onChange: (o: Op) => void; onEquals: () => void; equalsEnabled: boolean; hideOps?: boolean;
-}) {
-  const base = { width: 52, height: 36, borderRadius: 8, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.15s, border-color 0.15s, color 0.15s' } as const;
+function OpRow({ op, onChange }: { op: Op; onChange: (o: Op) => void }) {
   return (
     <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-      {!hideOps && (['+', '-'] as Op[]).map(o => (
+      {(['+', '-'] as Op[]).map(o => (
         <button key={o} onClick={() => onChange(o)}
-          style={{ ...base, border: `2px solid ${op === o ? GOLD : BORDER}`, backgroundColor: op === o ? NAVY : CARD, color: op === o ? '#fff' : TEXT_S, fontSize: o === '+' ? 24 : 30, fontWeight: 900 }}>
-          {o === '+' ? '+' : '−'}
-        </button>
+          style={{
+            width: 52, height: 36, borderRadius: 8, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: 'pointer',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            border: `2px solid ${op === o ? GOLD : BORDER}`, backgroundColor: op === o ? NAVY : CARD,
+            color: op === o ? '#fff' : TEXT_S, fontSize: o === '+' ? 24 : 30, fontWeight: 900,
+            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
+          }}>{o === '+' ? '+' : '−'}</button>
       ))}
-      <button onClick={() => { if (equalsEnabled) onEquals(); }}
-        style={{ ...base, border: `2px solid ${equalsEnabled ? GOLD : '#B0C0D4'}`, backgroundColor: equalsEnabled ? NAVY : '#8A9BB5', color: '#fff', fontSize: 28, fontWeight: 900, cursor: equalsEnabled ? 'pointer' : 'default' }}>=</button>
     </div>
   );
 }
@@ -1258,8 +1257,10 @@ function CalculatorView({ uid }: { uid: string }) {
 
   const editor = editIdx !== null && steps ? (
     <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 4, backgroundColor: '#F7F9FC' }}>
-      <OpRow op={draftOp} onChange={setDraftOp} onEquals={handleDone} equalsEnabled={!isNaN(draftVal)} hideOps={editIdx === 0} />
+      {editIdx > 0 && <OpRow op={draftOp} onChange={setDraftOp} />}
       <WideValueCard label={`${t('calcValue')} ${editIdx + 1}`} card={draft} onUpdate={p => setDraft(d => ({ ...d, ...p }))} onClear={() => setDraft(emptyCard())} />
+      <button aria-label={t('calculate')} title={t('calculate')} onClick={handleDone}
+        style={{ height: 38, borderRadius: 8, border: `2px solid ${isNaN(draftVal) ? '#B0C0D4' : GOLD}`, backgroundColor: isNaN(draftVal) ? '#8A9BB5' : NAVY, color: '#fff', fontSize: 28, fontWeight: 900, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: isNaN(draftVal) ? 'default' : 'pointer', transition: 'background-color 0.15s, border-color 0.15s' }}>=</button>
     </div>
   ) : null;
 
@@ -1294,7 +1295,7 @@ function CalculatorView({ uid }: { uid: string }) {
               <span style={{ flex: 1, fontSize: 17, fontWeight: 800, color: NAVY }}>{t('calcSheetTitle')}</span>
               <span style={{ fontSize: 10, color: TEXT_S }}>{new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
-            <LedgerCard steps={steps} editIdx={editIdx} onRowClick={openEditor} editor={editor} maxHeight={editIdx !== null ? 290 : 176} />
+            <LedgerCard steps={steps} editIdx={editIdx} onRowClick={openEditor} editor={editor} maxHeight={editIdx !== null ? 310 : 176} />
             <TotalCard value={computeRes(steps)} />
             <button style={{ ...bottomBtn(true), backgroundColor: CARD, border: `2px solid ${NAVY}`, color: NAVY }} onClick={() => openEditor(steps.length)}>
               + {t('calcAddMore')}
