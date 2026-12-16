@@ -175,7 +175,7 @@ function StepValueNode({ step, size = 13, light = false }: { step: SessionStep; 
 }
 
 // ─── Compact calc row — expression (last ≤3 ops, no = result) + result row ────
-function CompactCalcRow({ item }: { item: CalcHistItem }) {
+function CompactCalcRow({ item, size = 14, gap = 6 }: { item: CalcHistItem; size?: number; gap?: number }) {
   const { t } = useLang();
   const { isMetric, ftToDisplay } = useUnit();
   const rFIF    = engToFif(Math.abs(item.result));
@@ -185,11 +185,11 @@ function CompactCalcRow({ item }: { item: CalcHistItem }) {
   const truncated  = showFrom > 0;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap }}>
       {/* Expression row — operations only, no = or result */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 3, overflow: 'hidden', flexWrap: 'nowrap' }}>
         {truncated && (
-          <span style={{ fontSize: 14, fontWeight: 700, color: TEXT_S, flexShrink: 0, paddingRight: 1 }}>…</span>
+          <span style={{ fontSize: size, fontWeight: 700, color: TEXT_S, flexShrink: 0, paddingRight: 1 }}>…</span>
         )}
         {showSteps.map((step, idx) => {
           const globalIdx = showFrom + idx;
@@ -197,30 +197,30 @@ function CompactCalcRow({ item }: { item: CalcHistItem }) {
           return (
             <span key={idx} style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flexShrink: idx === showSteps.length - 1 ? 0 : 1 }}>
               {!isVeryFirst && (
-                <span style={{ fontSize: 15, fontWeight: 800, color: NAVY, padding: '0 3px', flexShrink: 0 }}>
+                <span style={{ fontSize: size + 1, fontWeight: 800, color: NAVY, padding: '0 3px', flexShrink: 0 }}>
                   {step.op === '+' ? '+' : '−'}
                 </span>
               )}
-              <StepValueNode step={step} size={14} />
+              <StepValueNode step={step} size={size} />
             </span>
           );
         })}
       </div>
       {/* Result row — RESULT label, structured • decimal, ops badge */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'nowrap' }}>
-        <span style={{ fontSize: 11, fontWeight: 800, color: NAVY, textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 0 }}>{t('result')}:</span>
+        <span style={{ fontSize: size - 2, fontWeight: 800, color: NAVY, textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 0 }}>{t('result')}:</span>
         {isMetric ? (() => {
           const totalM = Math.abs(item.result) * FT_TO_M;
           const wholeM = Math.floor(totalM);
           const remM   = totalM - wholeM;
           const cm     = Math.floor(remM * 100);
           const mm     = Math.round((remM * 100 - cm) * 10);
-          return <span style={{ fontSize: 14, fontWeight: 700, color: NAVY, fontFamily: 'monospace', flexShrink: 0 }}>{item.result < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2,'0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
+          return <span style={{ fontSize: size, fontWeight: 700, color: NAVY, fontFamily: 'monospace', flexShrink: 0 }}>{item.result < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2,'0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
         })() : (
-          <StackedFraction {...rFIF} negative={item.result < 0} color={NAVY} size={14} />
+          <StackedFraction {...rFIF} negative={item.result < 0} color={NAVY} size={size} />
         )}
         <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_S, flexShrink: 0 }}>•</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: NAVY, fontFamily: 'monospace', flexShrink: 0 }}>
+        <span style={{ fontSize: size - 1, fontWeight: 700, color: NAVY, fontFamily: 'monospace', flexShrink: 0 }}>
           {item.result < 0 ? '−' : ''}{ftToDisplay(Math.abs(item.result)).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
         </span>
       </div>
@@ -393,17 +393,17 @@ function AllCalcsModal({ history, onClose, onDeleteAll, onViewFull, onEdit, onDe
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0,0,0,0.55)', display: 'flex', alignItems: 'flex-end', zIndex: 300 }}>
       <div style={{ width: '100%', maxWidth: 480, margin: '0 auto', backgroundColor: SCREEN, display: 'flex', flexDirection: 'column', maxHeight: '90vh' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', backgroundColor: NAVY, borderBottom: `2px solid ${GOLD}`, flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 16px', backgroundColor: NAVY, borderBottom: `2px solid ${GOLD}`, flexShrink: 0 }}>
           <span style={{ fontSize: 17, fontWeight: 800, color: '#fff', letterSpacing: 0.3 }}>{t('allCalcsTitle')}</span>
           <button style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.2)', border: 'none', color: '#fff', fontSize: 16, fontWeight: 700, cursor: 'pointer' }} onClick={onClose}>✕</button>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto', padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div style={{ flex: 1, overflowY: 'auto', padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           {history.length === 0 && <p style={{ textAlign: 'center', color: TEXT_D, padding: 32 }}>{t('noCalcsYet')}</p>}
           {history.map((item, i) => (
-            <div key={item.id} style={{ backgroundColor: CARD, borderRadius: 10, border: `1px solid ${BORDER}`, padding: '10px 12px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
+            <div key={item.id} style={{ backgroundColor: CARD, borderRadius: 10, border: `1px solid ${BORDER}`, padding: '6px 10px 8px', boxShadow: '0 1px 4px rgba(0,0,0,0.06)' }}>
               {/* Card header: number badge + action icons */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                <span style={{ backgroundColor: BLUE_D, borderRadius: 4, padding: '2px 8px', fontSize: 11, fontWeight: 800, color: BLUE_A }}>#{i + 1}</span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 2 }}>
+                <span style={{ backgroundColor: BLUE_D, borderRadius: 4, padding: '2px 8px', fontSize: 13, fontWeight: 800, color: BLUE_A }}>#{i + 1}</span>
                 <div style={{ display: 'flex', gap: 8 }}>
                   {([
                     { key: 'view', label: t('viewFullCalcBtn'), color: NAVY, bg: '#EEF4FF', bd: '#BFDBFE', onClick: () => onViewFull(item),
@@ -414,19 +414,19 @@ function AllCalcsModal({ history, onClose, onDeleteAll, onViewFull, onEdit, onDe
                       icon: <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" /><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" /></svg> },
                   ]).map(btn => (
                     <button key={btn.key} title={btn.label} aria-label={btn.label}
-                      style={{ width: 36, height: 36, borderRadius: 9, backgroundColor: btn.bg, border: `1px solid ${btn.bd}`, color: btn.color, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
+                      style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: btn.bg, border: `1px solid ${btn.bd}`, color: btn.color, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0, boxShadow: '0 1px 2px rgba(0,0,0,0.06)' }}
                       onClick={btn.onClick}
                     >{btn.icon}</button>
                   ))}
                 </div>
               </div>
-              <CompactCalcRow item={item} />
+              <CompactCalcRow item={item} size={16} gap={3} />
             </div>
           ))}
         </div>
         {history.length > 0 && (
-          <div style={{ padding: '10px 16px', borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
-            <button style={{ width: '100%', height: 48, backgroundColor: 'rgba(192,57,43,0.10)', border: '1.5px solid #C0392B', borderRadius: 8, color: '#C0392B', fontSize: 15, fontWeight: 800, cursor: 'pointer', letterSpacing: 0.5 }} onClick={onDeleteAll}>
+          <div style={{ padding: '8px 16px', borderTop: `1px solid ${BORDER}`, flexShrink: 0 }}>
+            <button style={{ width: '100%', height: 42, backgroundColor: 'rgba(192,57,43,0.10)', border: '1.5px solid #C0392B', borderRadius: 8, color: '#C0392B', fontSize: 15, fontWeight: 800, cursor: 'pointer', letterSpacing: 0.5 }} onClick={onDeleteAll}>
               {t('deleteAllCalcs')}
             </button>
           </div>
