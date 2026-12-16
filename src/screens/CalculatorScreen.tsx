@@ -918,20 +918,20 @@ function BackButton({ onClick, label, disabled = false }: { onClick: () => void;
   );
 }
 
-function OpRow({ op, onChange }: { op: Op; onChange: (o: Op) => void }) {
+function OpRow({ op, onChange, onEquals, equalsEnabled, hideOps = false }: {
+  op: Op; onChange: (o: Op) => void; onEquals: () => void; equalsEnabled: boolean; hideOps?: boolean;
+}) {
+  const base = { width: 52, height: 36, borderRadius: 8, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background-color 0.15s, border-color 0.15s, color 0.15s' } as const;
   return (
     <div style={{ display: 'flex', justifyContent: 'center', gap: 8 }}>
-      {(['+', '-'] as Op[]).map(o => (
+      {!hideOps && (['+', '-'] as Op[]).map(o => (
         <button key={o} onClick={() => onChange(o)}
-          style={{
-            width: 52, height: 38, borderRadius: 8,
-            border: `2px solid ${op === o ? GOLD : BORDER}`,
-            backgroundColor: op === o ? NAVY : CARD, color: op === o ? '#fff' : TEXT_S,
-            fontSize: o === '+' ? 24 : 30, fontWeight: 900, fontFamily: 'monospace', lineHeight: 1, padding: 0,
-            cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
-          }}>{o === '+' ? '+' : '−'}</button>
+          style={{ ...base, border: `2px solid ${op === o ? GOLD : BORDER}`, backgroundColor: op === o ? NAVY : CARD, color: op === o ? '#fff' : TEXT_S, fontSize: o === '+' ? 24 : 30, fontWeight: 900 }}>
+          {o === '+' ? '+' : '−'}
+        </button>
       ))}
+      <button onClick={() => { if (equalsEnabled) onEquals(); }}
+        style={{ ...base, border: `2px solid ${equalsEnabled ? GOLD : '#B0C0D4'}`, backgroundColor: equalsEnabled ? NAVY : '#8A9BB5', color: '#fff', fontSize: 28, fontWeight: 900, cursor: equalsEnabled ? 'pointer' : 'default' }}>=</button>
     </div>
   );
 }
@@ -973,7 +973,7 @@ function LedgerCard({ steps, editIdx, onRowClick, editor, maxHeight }: {
         if (editIdx === i) return <div key={i} ref={edRef} style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : 'none' }}>{editor}</div>;
         const plus = s.op === '+';
         return (
-          <button key={i} onClick={() => onRowClick(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0 12px', height: 48, background: 'none', border: 'none', borderTop: i > 0 ? `1px solid ${BORDER}` : 'none', cursor: 'pointer', textAlign: 'left' as const }}>
+          <button key={i} onClick={() => onRowClick(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0 12px', height: 44, background: 'none', border: 'none', borderTop: i > 0 ? `1px solid ${BORDER}` : 'none', cursor: 'pointer', textAlign: 'left' as const }}>
             {i === 0 ? <span style={{ width: 24, flexShrink: 0 }} /> : (
               <span style={{
                 width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
@@ -1013,13 +1013,16 @@ function WideValueCard({ label, card, onUpdate, onClear }: {
   onClear: () => void;
 }) {
   const { isMetric } = useUnit();
-  const selSt = { flex: 1, minWidth: 0, height: 50, border: 'none', backgroundColor: SURFACE, fontSize: 17, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
-  const inpSt = { flex: 1, minWidth: 0, height: 50, border: 'none', backgroundColor: '#fff', fontSize: 19, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, boxSizing: 'border-box' as const };
+  const [focus, setFocus] = useState<'' | 'ft' | 'mt' | 'eng'>('');
+  const selSt = { flex: 1, minWidth: 0, height: 40, border: 'none', backgroundColor: SURFACE, fontSize: 17, fontWeight: 700, color: TEXT_P, textAlign: 'center' as const, boxSizing: 'border-box' as const };
+  const inpSt = { flex: 1, minWidth: 0, height: 40, border: 'none', backgroundColor: '#fff', fontSize: 19, fontWeight: 700, color: '#1A2D35', textAlign: 'center' as const, outline: 'none', padding: 0, boxSizing: 'border-box' as const };
   const sep = { borderLeft: '1px solid #8C8C8C' };
+  const fh = (k: 'ft' | 'mt' | 'eng') => ({ onFocus: () => setFocus(k), onBlur: () => setFocus('') });
   return (
-    <div style={{ backgroundColor: CARD, borderRadius: 8, border: `1.5px solid ${BORDER}`, padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <span style={{ fontSize: 10.5, fontWeight: 800, color: TEXT_S, letterSpacing: 0.8 }}>{label}</span>
+    <div style={{ backgroundColor: CARD, borderRadius: 8, border: `1.5px solid ${BORDER}`, padding: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <span style={{ flex: 1, fontSize: 10.5, fontWeight: 800, color: TEXT_S, letterSpacing: 0.8 }}>{label}</span>
+        <button style={{ height: 24, padding: '0 8px', backgroundColor: '#FDECEC', border: '1px solid #F5B5B5', borderRadius: 5, fontSize: 12, fontWeight: 800, color: '#D32F2F', cursor: 'pointer' }} onClick={onClear}>✕ Clear</button>
         <div style={{ display: 'flex', borderRadius: 5, border: `1px solid ${BORDER}`, overflow: 'hidden' }}>
           {(['eng', 'fif'] as Mode[]).map(m => (
             <button key={m} onClick={() => onUpdate({ mode: m })}
@@ -1032,11 +1035,11 @@ function WideValueCard({ label, card, onUpdate, onClear }: {
       <div style={{ display: 'flex', border: `1.5px solid ${GOLD}`, borderRadius: 6, overflow: 'hidden' }}>
         {card.mode === 'eng' ? (
           <input style={inpSt} value={card.eng} onChange={e => onUpdate({ eng: e.target.value })}
-            inputMode="decimal" enterKeyHint="done" placeholder="0.00"
+            inputMode="decimal" enterKeyHint="done" placeholder={focus === 'eng' ? '' : '0.00'} {...fh('eng')}
             onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
         ) : isMetric ? (
           <>
-            <input style={inpSt} value={card.mt === '0' ? '' : card.mt} inputMode="numeric" placeholder="M"
+            <input style={inpSt} value={card.mt === '0' ? '' : card.mt} inputMode="numeric" placeholder={focus === 'mt' ? '' : 'M'} {...fh('mt')}
               onChange={e => { const v = e.target.value; if (v === '' || /^\d+$/.test(v)) onUpdate({ mt: v || '0' }); }} />
             <select style={{ ...selSt, ...sep }} value={String(card.cm)} onChange={e => onUpdate({ cm: parseInt(e.target.value, 10) })}>
               {CM_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.value}</option>)}
@@ -1047,7 +1050,7 @@ function WideValueCard({ label, card, onUpdate, onClear }: {
           </>
         ) : (
           <>
-            <input style={inpSt} value={card.ft} inputMode="numeric" placeholder="Ft"
+            <input style={inpSt} value={card.ft} inputMode="numeric" placeholder={focus === 'ft' ? '' : 'Ft'} {...fh('ft')}
               onChange={e => { const v = e.target.value; if (v === '' || /^\d+$/.test(v)) onUpdate({ ft: v, ftErr: '' }); else onUpdate({ ftErr: '#' }); }} />
             <select style={{ ...selSt, ...sep }} value={String(card.inches)} onChange={e => onUpdate({ inches: parseInt(e.target.value, 10) })}>
               {INCHES_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -1059,7 +1062,6 @@ function WideValueCard({ label, card, onUpdate, onClear }: {
           </>
         )}
       </div>
-      <button style={{ height: 28, backgroundColor: '#FDECEC', border: '1px solid #F5B5B5', borderRadius: 4, fontSize: 12, fontWeight: 800, color: '#D32F2F', cursor: 'pointer' }} onClick={onClear}>✕ Clear</button>
     </div>
   );
 }
@@ -1250,24 +1252,20 @@ function CalculatorView({ uid }: { uid: string }) {
   };
 
   const bottomBtn = (primary: boolean) => ({
-    height: primary ? 44 : 38, borderRadius: 8, cursor: 'pointer', fontWeight: 800, flexShrink: 0,
+    height: primary ? 42 : 36, borderRadius: 8, cursor: 'pointer', fontWeight: 800, flexShrink: 0,
     fontSize: primary ? 17 : 16,
   });
 
   const editor = editIdx !== null && steps ? (
-    <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, backgroundColor: '#F7F9FC' }}>
-      {editIdx > 0 && <OpRow op={draftOp} onChange={setDraftOp} />}
+    <div style={{ padding: 6, display: 'flex', flexDirection: 'column', gap: 4, backgroundColor: '#F7F9FC' }}>
+      <OpRow op={draftOp} onChange={setDraftOp} onEquals={handleDone} equalsEnabled={!isNaN(draftVal)} hideOps={editIdx === 0} />
       <WideValueCard label={`${t('calcValue')} ${editIdx + 1}`} card={draft} onUpdate={p => setDraft(d => ({ ...d, ...p }))} onClear={() => setDraft(emptyCard())} />
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button style={{ flex: 1, height: 40, borderRadius: 8, border: `1px solid ${BORDER}`, backgroundColor: SURFACE, color: TEXT_S, fontSize: 15, fontWeight: 800, cursor: 'pointer' }} onClick={() => setEditIdx(null)}>{t('cancel')}</button>
-        <button style={{ flex: 1, height: 40, borderRadius: 8, border: `2px solid ${isNaN(draftVal) ? '#B0C0D4' : GOLD}`, backgroundColor: isNaN(draftVal) ? '#8A9BB5' : NAVY, color: '#fff', fontSize: 15, fontWeight: 800, cursor: isNaN(draftVal) ? 'default' : 'pointer' }} onClick={handleDone}>{t('calcDone')}</button>
-      </div>
     </div>
   ) : null;
 
   return (
     <>
-      <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 8, display: 'flex', flexDirection: 'column', gap: 6, width: '100%', boxSizing: 'border-box' }}>
 
         {/* ═══ 1. INPUT — two cards and "=" ═══ */}
         {!steps && (
@@ -1296,7 +1294,7 @@ function CalculatorView({ uid }: { uid: string }) {
               <span style={{ flex: 1, fontSize: 17, fontWeight: 800, color: NAVY }}>{t('calcSheetTitle')}</span>
               <span style={{ fontSize: 10, color: TEXT_S }}>{new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
-            <LedgerCard steps={steps} editIdx={editIdx} onRowClick={openEditor} editor={editor} maxHeight={editIdx !== null ? 360 : 196} />
+            <LedgerCard steps={steps} editIdx={editIdx} onRowClick={openEditor} editor={editor} maxHeight={editIdx !== null ? 290 : 176} />
             <TotalCard value={computeRes(steps)} />
             <button style={{ ...bottomBtn(true), backgroundColor: CARD, border: `2px solid ${NAVY}`, color: NAVY }} onClick={() => openEditor(steps.length)}>
               + {t('calcAddMore')}
