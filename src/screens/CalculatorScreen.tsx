@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { INCHES_OPTIONS, FRACTION_OPTIONS } from '../constants';
 import { useLang } from '../LangContext';
 import { useUnit, CM_OPTIONS, MM_OPTIONS, FT_TO_M } from '../UnitContext';
@@ -909,9 +909,9 @@ function OpColumn({ opIdx, ops, onToggle }: { opIdx: number; ops: Op[]; onToggle
 }
 
 // ─── Design A building blocks ─────────────────────────────────────────────────
-function BackButton({ onClick, label }: { onClick: () => void; label: string }) {
+function BackButton({ onClick, label, disabled = false }: { onClick: () => void; label: string; disabled?: boolean }) {
   return (
-    <button onClick={onClick} style={{ height: 36, padding: '0 14px 0 10px', borderRadius: 18, border: `2px solid ${NAVY}`, backgroundColor: CARD, color: NAVY, fontSize: 14, fontWeight: 800, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+    <button onClick={() => { if (!disabled) onClick(); }} style={{ height: 36, padding: '0 14px 0 10px', borderRadius: 18, border: `2px solid ${disabled ? BORDER : NAVY}`, backgroundColor: CARD, color: disabled ? TEXT_D : NAVY, fontSize: 14, fontWeight: 800, cursor: disabled ? 'default' : 'pointer', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12" /><polyline points="12 19 5 12 12 5" /></svg>
       {label}
     </button>
@@ -936,6 +936,7 @@ function OpRow({ op, onChange }: { op: Op; onChange: (o: Op) => void }) {
   );
 }
 
+// Value in the current unit system (Ft-In stacked fraction or M-CM-MM) — same font as the decimal readout
 function ValueText({ val, size, color }: { val: number; size: number; color: string }) {
   const { isMetric } = useUnit();
   if (isMetric) {
@@ -944,48 +945,63 @@ function ValueText({ val, size, color }: { val: number; size: number; color: str
     const remM   = totalM - wholeM;
     const cm     = Math.floor(remM * 100);
     const mm     = Math.round((remM * 100 - cm) * 10);
-    return <span style={{ fontSize: size, fontWeight: 800, color, fontFamily: 'monospace', whiteSpace: 'nowrap' as const }}>{val < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2, '0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
+    return <span style={{ fontSize: size, fontWeight: 700, color, whiteSpace: 'nowrap' as const }}>{val < 0 ? '−' : ''}{wholeM}m {String(cm).padStart(2, '0')}cm{mm > 0 ? ` ${mm}mm` : ''}</span>;
   }
   const f = engToFif(Math.abs(val));
   return <StackedFraction feet={f.feet} inches={f.inches} fracLbl={f.fracLbl} negative={val < 0} color={color} size={size} />;
 }
 
-function LedgerCard({ steps, compact = false }: { steps: SessionStep[]; compact?: boolean }) {
+function DecimalText({ val, size, color }: { val: number; size: number; color: string }) {
   const { isMetric, ftToDisplay } = useUnit();
+  return <span style={{ fontSize: size, fontWeight: 700, color, whiteSpace: 'nowrap' as const }}>{ftToDisplay(val).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}</span>;
+}
+
+// Scrollable list of values. A row opens an in-place editor when tapped.
+function LedgerCard({ steps, editIdx, onRowClick, editor, maxHeight }: {
+  steps: SessionStep[]; editIdx: number | null; onRowClick: (i: number) => void;
+  editor: React.ReactNode; maxHeight: number;
+}) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const edRef  = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (editIdx !== null && edRef.current) edRef.current.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    else if (boxRef.current) boxRef.current.scrollTop = boxRef.current.scrollHeight;
+  }, [editIdx, steps.length]);
   return (
-    <div style={{ backgroundColor: CARD, borderRadius: 10, border: `1.5px solid ${BORDER}`, overflow: 'hidden' }}>
+    <div ref={boxRef} style={{ backgroundColor: CARD, borderRadius: 10, border: `1.5px solid ${BORDER}`, maxHeight, overflowY: 'auto', overflowX: 'hidden', flexShrink: 0 }}>
       {steps.map((s, i) => {
+        if (editIdx === i) return <div key={i} ref={edRef} style={{ borderTop: i > 0 ? `1px solid ${BORDER}` : 'none' }}>{editor}</div>;
         const plus = s.op === '+';
         return (
-          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '0 12px', height: compact ? 40 : 48, borderTop: i > 0 ? `1px solid ${BORDER}` : 'none' }}>
-            <span style={{
-              width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: i === 0 ? 12 : 16, fontWeight: 900, fontFamily: 'monospace',
-              backgroundColor: i === 0 ? BLUE_D : (plus ? '#EDF7ED' : '#FEF2F2'),
-              border: `1.5px solid ${i === 0 ? BLUE : (plus ? '#43A047' : '#E53935')}`,
-              color: i === 0 ? NAVY : (plus ? '#2E7D32' : '#C62828'),
-            }}>{i === 0 ? i + 1 : (plus ? '+' : '−')}</span>
-            <div style={{ flex: 1, minWidth: 0 }}><StepValueNode step={s} size={compact ? 17 : 19} /></div>
-            <span style={{ fontSize: 12, fontWeight: 700, color: TEXT_S, fontFamily: 'monospace', flexShrink: 0 }}>
-              {ftToDisplay(Math.abs(s.val)).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
-            </span>
-          </div>
+          <button key={i} onClick={() => onRowClick(i)} style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '0 12px', height: 48, background: 'none', border: 'none', borderTop: i > 0 ? `1px solid ${BORDER}` : 'none', cursor: 'pointer', textAlign: 'left' as const }}>
+            {i === 0 ? <span style={{ width: 24, flexShrink: 0 }} /> : (
+              <span style={{
+                width: 24, height: 24, borderRadius: 12, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 16, fontWeight: 900, fontFamily: 'monospace',
+                backgroundColor: plus ? '#EDF7ED' : '#FEF2F2', border: `1.5px solid ${plus ? '#43A047' : '#E53935'}`, color: plus ? '#2E7D32' : '#C62828',
+              }}>{plus ? '+' : '−'}</span>
+            )}
+            <div style={{ flex: 1, minWidth: 0 }}><ValueText val={s.val} size={17} color={NAVY} /></div>
+            <DecimalText val={s.val} size={17} color={NAVY} />
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={TEXT_D} strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
+          </button>
         );
       })}
+      {editIdx !== null && editIdx >= steps.length && <div ref={edRef} style={{ borderTop: steps.length > 0 ? `1px solid ${BORDER}` : 'none' }}>{editor}</div>}
     </div>
   );
 }
 
 function TotalCard({ value }: { value: number }) {
   const { t } = useLang();
-  const { isMetric, ftToDisplay } = useUnit();
   return (
-    <div style={{ backgroundColor: DARK, border: `2.5px solid ${GOLD}`, borderRadius: 10, padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
-      <span style={{ fontSize: 10.5, fontWeight: 800, color: 'rgba(255,255,255,0.65)', letterSpacing: 1.4 }}>{t('calcTotal')}</span>
-      <ValueText val={value} size={28} color="#fff" />
-      <span style={{ fontSize: 14, fontWeight: 800, color: GOLD, fontFamily: 'monospace' }}>
-        {ftToDisplay(value).toFixed(isMetric ? 3 : 2)} {isMetric ? 'm' : 'ft'}
-      </span>
+    <div style={{ backgroundColor: DARK, border: `2.5px solid ${GOLD}`, borderRadius: 10, padding: '6px 10px 8px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+      <span style={{ fontSize: 10, fontWeight: 800, color: 'rgba(255,255,255,0.65)', letterSpacing: 1.4 }}>{t('calcTotal')}</span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' as const, gap: 12 }}>
+        <ValueText val={value} size={22} color="#fff" />
+        <span style={{ color: 'rgba(255,255,255,0.4)', fontSize: 22, fontWeight: 700 }}>·</span>
+        <DecimalText val={value} size={22} color={GOLD} />
+      </div>
     </div>
   );
 }
@@ -1049,20 +1065,27 @@ function WideValueCard({ label, card, onUpdate, onClear }: {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// CALCULATOR VIEW — Design A: input screen → calculation sheet (with Back)
+// CALCULATOR VIEW — Design A: input screen → calculation screen (editable in place)
 // ═══════════════════════════════════════════════════════════════════════════════
+function computeRes(st: SessionStep[]): number {
+  return st.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
+}
+
 function CalculatorView({ uid }: { uid: string }) {
   const { t } = useLang();
   const { isMetric } = useUnit();
 
-  // ── 2 input cards + 1 operator; `chain` holds steps already folded in (3rd, 4th … value) ──
+  // ── Input screen: 2 cards + 1 operator ────────────────────────────────────
   const [cards, setCards] = useState<CardState[]>(() => Array.from({ length: 2 }, () => emptyCard()));
   const [ops,   setOps]   = useState<Op[]>(['+']);
-  const [chain, setChain] = useState<SessionStep[]>([]);
 
-  // ── Calculation sheet (shown after Calculate); editingId = history entry the sheet belongs to ──
-  const [sheet,     setSheet]     = useState<null | { steps: SessionStep[]; res: number; ts: number }>(null);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  // ── Calculation screen: the working list, the row being edited, and its draft ──
+  const [steps,     setSteps]     = useState<SessionStep[] | null>(null);
+  const [ts,        setTs]        = useState(0);
+  const [editIdx,   setEditIdx]   = useState<number | null>(null);   // === steps.length → a new value being added
+  const [draft,     setDraft]     = useState<CardState>(() => emptyCard());
+  const [draftOp,   setDraftOp]   = useState<Op>('+');
+  const [editingId, setEditingId] = useState<string | null>(null);   // history entry this calculation belongs to
 
   // ── History ───────────────────────────────────────────────────────────────
   const [history,      setHistory]      = useState<CalcHistItem[]>(() => loadJson(calcKey(uid), []));
@@ -1081,34 +1104,35 @@ function CalculatorView({ uid }: { uid: string }) {
   }, [history, uid]);
 
   // ── Sync card values when unit system switches ────────────────────────────
+  const convertCard = (card: CardState): CardState => {
+    // Read value from the PREVIOUS unit system
+    const valFt = cardValFt(card, !isMetric);
+    if (isNaN(valFt)) return card;
+    if (card.mode === 'eng') {
+      return { ...card, eng: isMetric ? (valFt * FT_TO_M).toFixed(3) : valFt.toFixed(2) };
+    }
+    if (isMetric) {
+      const totalM = valFt * FT_TO_M;
+      const wholeM = Math.floor(totalM);
+      const remM   = totalM - wholeM;
+      const cm     = Math.floor(remM * 100);
+      const mm     = Math.round((remM * 100 - cm) * 10);
+      return { ...card, mt: String(wholeM), cm, mm };
+    }
+    const fif = engToFif(valFt);
+    return { ...card, ft: String(fif.feet), inches: fif.inches, frac: fracLblToDecimal(fif.fracLbl), frL: fif.fracLbl };
+  };
   useEffect(() => {
-    setCards(prev => prev.map(card => {
-      // Read value from the PREVIOUS unit system
-      const valFt = cardValFt(card, !isMetric);
-      if (isNaN(valFt)) return card;
-      if (card.mode === 'eng') {
-        return { ...card, eng: isMetric ? (valFt * FT_TO_M).toFixed(3) : valFt.toFixed(2) };
-      }
-      if (isMetric) {
-        const totalM = valFt * FT_TO_M;
-        const wholeM = Math.floor(totalM);
-        const remM   = totalM - wholeM;
-        const cm     = Math.floor(remM * 100);
-        const mm     = Math.round((remM * 100 - cm) * 10);
-        return { ...card, mt: String(wholeM), cm, mm };
-      } else {
-        const fif = engToFif(valFt);
-        return { ...card, ft: String(fif.feet), inches: fif.inches, frac: fracLblToDecimal(fif.fracLbl), frL: fif.fracLbl };
-      }
-    }));
-    // sheet / chain values are stored in feet and simply re-render in the new unit
+    setCards(prev => prev.map(convertCard));
+    setDraft(prev => convertCard(prev));
+    // steps are stored in feet and simply re-render in the new unit
   }, [isMetric]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const clearAll = () => {
     setCards(Array.from({ length: 2 }, () => emptyCard()));
     setOps(['+']);
-    setChain([]);
-    setSheet(null);
+    setSteps(null);
+    setEditIdx(null);
     setEditingId(null);
   };
 
@@ -1122,61 +1146,28 @@ function CalculatorView({ uid }: { uid: string }) {
     setOps(prev => prev.map((o, i) => i === idx ? op : o));
   };
 
-  // Values in feet for the two cards
   const vals = cards.map(c => cardValFt(c, isMetric));
-  const chained = chain.length > 0;
-  const chainResult = chain.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
-  const canAdd = (chained || !isNaN(vals[0])) && !isNaN(vals[1]);
-  const view: 'input' | 'chain' | 'sheet' = sheet ? 'sheet' : chained ? 'chain' : 'input';
+  const canAdd = !isNaN(vals[0]) && !isNaN(vals[1]);
 
   const stepFromCard = (c: CardState, v: number, op: Op): SessionStep =>
     ({ op, mode: c.mode, ft: c.ft, inches: c.inches, frac: c.frac, frL: c.frL, eng: c.eng, val: v });
 
-  // Steps + running result for the current inputs (null if inputs incomplete)
-  const buildSteps = (): { steps: SessionStep[]; res: number } | null => {
-    if (isNaN(vals[1]) || (!chained && isNaN(vals[0]))) return null;
-    const bStep = stepFromCard(cards[1], vals[1], ops[0]);
-    const steps = chained ? [...chain, bStep] : [stepFromCard(cards[0], vals[0], '+'), bStep];
-    const res = steps.reduce((acc, s, i) => i === 0 ? s.val : (s.op === '+' ? acc + s.val : acc - s.val), 0);
-    return { steps, res };
-  };
-
-  // Calculate → save to history (replacing the same sheet's earlier entry) and open the sheet
-  const handleCalculate = () => {
-    const b = buildSteps();
-    if (!b) return;
+  // Save (or update) this calculation's history entry and show it
+  const saveCalc = (st: SessionStep[]) => {
+    const now = Date.now();
     const id = editingId ?? genId();
-    const item: CalcHistItem = { id, steps: b.steps, result: b.res, timestamp: Date.now() };
-    setHistory(prev => [item, ...prev.filter(h => h.id !== id)].slice(0, MAX_HIST));
+    const item: CalcHistItem = { id, steps: st, result: computeRes(st), timestamp: now };
+    setHistory(prev => prev.some(h => h.id === id) ? prev.map(h => h.id === id ? item : h) : [item, ...prev].slice(0, MAX_HIST));
     setEditingId(id);
-    setSheet({ steps: b.steps, res: b.res, ts: item.timestamp! });
+    setTs(now);
+    setSteps(st);
   };
 
-  // From the sheet: keep its working and ask for one more value
-  const handleAddMoreFromSheet = () => {
-    if (!sheet) return;
-    setChain(sheet.steps);
-    setCards(prev => [prev[0], emptyCard()]);
-    setOps(['+']);
-    setSheet(null);
-  };
-
-  // Chain view Back: unfold the last step back into editable inputs
-  const handleBackFromChain = () => {
-    if (chain.length < 2) return;
-    const last = chain[chain.length - 1];
-    const rest = chain.slice(0, -1);
-    setCards(prev => [rest.length === 1 ? stepToCard(rest[0]) : prev[0], stepToCard(last)]);
-    setOps([last.op]);
-    setChain(rest.length === 1 ? [] : rest);
-  };
-
-  const handleDeleteAll = () => {
-    setCalcConfirm({
-      message: t('deleteCalcsConfirm'),
-      confirmLabel: t('deleteAll'),
-      onConfirm: () => { setHistory([]); setEditingId(null); setShowAllCalcs(false); setCalcConfirm(null); },
-    });
+  // "=" on the input screen
+  const handleCalculate = () => {
+    if (!canAdd) return;
+    saveCalc([stepFromCard(cards[0], vals[0], '+'), stepFromCard(cards[1], vals[1], ops[0])]);
+    setEditIdx(null);
   };
 
   // Rebuild an input card from a saved step (works for steps saved in either unit system)
@@ -1190,7 +1181,7 @@ function CalculatorView({ uid }: { uid: string }) {
           const remM   = totalM - wholeM;
           c.mt = String(wholeM); c.cm = Math.floor(remM * 100); c.mm = Math.round((remM * 100 - c.cm) * 10);
         }
-      } else if (step.ft !== '') {
+      } else if (step.ft !== '' || step.inches > 0 || step.frac > 0) {
         c.ft = step.ft; c.inches = step.inches; c.frac = step.frac; c.frL = step.frL;
       } else if (!isNaN(step.val)) {
         const fif = engToFif(step.val);
@@ -1201,21 +1192,49 @@ function CalculatorView({ uid }: { uid: string }) {
     return c;
   };
 
-  // Load a history item: last step goes to the right input; earlier steps fold into the chain
+  // Open the in-place editor for value k (k === steps.length adds a new value)
+  const openEditor = (k: number) => {
+    if (!steps) return;
+    setEditIdx(k);
+    if (k < steps.length) { setDraft(stepToCard(steps[k])); setDraftOp(steps[k].op); }
+    else { setDraft(emptyCard()); setDraftOp('+'); }
+  };
+
+  const draftVal = cardValFt(draft, isMetric);
+
+  // Apply the editor's value
+  const handleDone = () => {
+    if (!steps || editIdx === null || isNaN(draftVal)) return;
+    const st = stepFromCard(draft, draftVal, editIdx === 0 ? '+' : draftOp);
+    const next = [...steps];
+    if (editIdx >= steps.length) next.push(st); else next[editIdx] = st;
+    saveCalc(next);
+    setEditIdx(null);
+  };
+
+  // Back: open the editor of the previous value (unsaved edits in the open editor are discarded)
+  const handleBack = () => {
+    if (!steps) return;
+    const target = editIdx === null ? steps.length - 1 : (editIdx >= steps.length ? steps.length - 1 : editIdx - 1);
+    if (target < 0) return;
+    openEditor(target);
+  };
+
+  const handleDeleteAll = () => {
+    setCalcConfirm({
+      message: t('deleteCalcsConfirm'),
+      confirmLabel: t('deleteAll'),
+      onConfirm: () => { setHistory([]); setEditingId(null); setShowAllCalcs(false); setCalcConfirm(null); },
+    });
+  };
+
+  // Open a history item on the calculation screen; edits update that same entry
   const handleEditItem = (item: CalcHistItem) => {
-    const steps = item.steps;
-    if (steps.length < 2) return;
-    const last = steps[steps.length - 1];
-    if (steps.length === 2) {
-      setCards([stepToCard(steps[0]), stepToCard(last)]);
-      setChain([]);
-    } else {
-      setCards([emptyCard(), stepToCard(last)]);
-      setChain(steps.slice(0, -1));
-    }
-    setOps([last.op]);
-    setSheet(null);
-    setEditingId(null);
+    if (item.steps.length < 2) return;
+    setSteps(item.steps);
+    setTs(item.timestamp ?? Date.now());
+    setEditIdx(null);
+    setEditingId(item.id);
   };
 
   const handleDeleteItem = (item: CalcHistItem) => {
@@ -1230,31 +1249,33 @@ function CalculatorView({ uid }: { uid: string }) {
     });
   };
 
-  const actionBtn = (enabled: boolean, primary: boolean) => ({
-    flex: 1, minWidth: 0, height: 52, padding: '0 6px',
-    backgroundColor: primary ? (enabled ? NAVY : '#8A9BB5') : (enabled ? CARD : SURFACE),
-    border: `2px solid ${primary ? (enabled ? GOLD : '#B0C0D4') : (enabled ? NAVY : BORDER)}`,
-    borderRadius: 8, color: primary ? '#fff' : (enabled ? NAVY : TEXT_D),
-    fontSize: 14, fontWeight: 800, letterSpacing: 0.3, lineHeight: 1.2,
-    cursor: enabled ? 'pointer' : 'default',
-    transition: 'background-color 0.15s, border-color 0.15s, color 0.15s',
+  const bottomBtn = (primary: boolean) => ({
+    height: primary ? 44 : 38, borderRadius: 8, cursor: 'pointer', fontWeight: 800, flexShrink: 0,
+    fontSize: primary ? 17 : 16,
   });
 
-  const clearAllChip = (
-    <button style={{ height: 24, padding: '0 10px', backgroundColor: '#FDECEC', border: '1px solid #F5B5B5', borderRadius: 6, fontSize: 11, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', whiteSpace: 'nowrap' as const }}
-      onClick={clearAll}>✕ {t('calcClearAll')}</button>
-  );
+  const editor = editIdx !== null && steps ? (
+    <div style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, backgroundColor: '#F7F9FC' }}>
+      {editIdx > 0 && <OpRow op={draftOp} onChange={setDraftOp} />}
+      <WideValueCard label={`${t('calcValue')} ${editIdx + 1}`} card={draft} onUpdate={p => setDraft(d => ({ ...d, ...p }))} onClear={() => setDraft(emptyCard())} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button style={{ flex: 1, height: 40, borderRadius: 8, border: `1px solid ${BORDER}`, backgroundColor: SURFACE, color: TEXT_S, fontSize: 15, fontWeight: 800, cursor: 'pointer' }} onClick={() => setEditIdx(null)}>{t('cancel')}</button>
+        <button style={{ flex: 1, height: 40, borderRadius: 8, border: `2px solid ${isNaN(draftVal) ? '#B0C0D4' : GOLD}`, backgroundColor: isNaN(draftVal) ? '#8A9BB5' : NAVY, color: '#fff', fontSize: 15, fontWeight: 800, cursor: isNaN(draftVal) ? 'default' : 'pointer' }} onClick={handleDone}>{t('calcDone')}</button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <>
       <div style={{ flex: 1, overflowY: 'auto', overflowX: 'hidden', padding: 8, display: 'flex', flexDirection: 'column', gap: 8, width: '100%', boxSizing: 'border-box' }}>
 
-        {/* ═══ 1. INPUT — two cards ═══ */}
-        {view === 'input' && (
+        {/* ═══ 1. INPUT — two cards and "=" ═══ */}
+        {!steps && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span style={{ fontSize: 11, fontWeight: 800, color: TEXT_S, letterSpacing: 0.8 }}>{t('calcEnterTwo')}</span>
-              {clearAllChip}
+              <button style={{ height: 24, padding: '0 10px', backgroundColor: '#FDECEC', border: '1px solid #F5B5B5', borderRadius: 6, fontSize: 11, fontWeight: 800, color: '#D32F2F', cursor: 'pointer', whiteSpace: 'nowrap' as const }}
+                onClick={clearAll}>✕ {t('calcClearAll')}</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'stretch', gap: 6, minWidth: 0 }}>
               <ValueCard idx={0} card={cards[0]} onUpdate={p => updateCard(0, p)} onClear={() => clearCard(0)} />
@@ -1262,57 +1283,32 @@ function CalculatorView({ uid }: { uid: string }) {
               <ValueCard idx={1} card={cards[1]} onUpdate={p => updateCard(1, p)} onClear={() => clearCard(1)} />
               <button aria-label={t('calculate')} title={t('calculate')}
                 style={{ width: 46, flexShrink: 0, borderRadius: 10, backgroundColor: canAdd ? NAVY : '#8A9BB5', border: `2px solid ${canAdd ? GOLD : '#B0C0D4'}`, color: '#fff', fontSize: 38, fontWeight: 900, fontFamily: 'monospace', lineHeight: 1, padding: 0, cursor: canAdd ? 'pointer' : 'default', transition: 'background-color 0.15s, border-color 0.15s' }}
-                onClick={() => { if (canAdd) handleCalculate(); }}>=</button>
+                onClick={handleCalculate}>=</button>
             </div>
           </>
         )}
 
-        {/* ═══ 2. CHAIN — running ledger + wide input for the next value ═══ */}
-        {view === 'chain' && (
+        {/* ═══ 2. CALCULATION — scrollable values (tap to edit), TOTAL ═══ */}
+        {steps && (
           <>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <BackButton onClick={handleBackFromChain} label={t('back')} />
+              <BackButton onClick={handleBack} label={t('back')} disabled={editIdx === 0} />
               <span style={{ flex: 1, fontSize: 17, fontWeight: 800, color: NAVY }}>{t('calcSheetTitle')}</span>
-              {clearAllChip}
+              <span style={{ fontSize: 10, color: TEXT_S }}>{new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
-            <LedgerCard steps={chain} compact />
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', backgroundColor: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 6, padding: '5px 12px' }}>
-              <span style={{ fontSize: 10, fontWeight: 800, color: TEXT_S, letterSpacing: 0.8 }}>{t('calcSubtotal')}</span>
-              <ValueText val={chainResult} size={14} color={NAVY} />
-            </div>
-            <OpRow op={ops[0]} onChange={o => toggleOp(0, o)} />
-            <WideValueCard label={`${t('calcValue')} ${chain.length + 1}`} card={cards[1]} onUpdate={p => updateCard(1, p)} onClear={() => clearCard(1)} />
-          </>
-        )}
-
-        {/* ═══ 3. SHEET — full working + TOTAL ═══ */}
-        {view === 'sheet' && sheet && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <BackButton onClick={() => setSheet(null)} label={t('back')} />
-              <span style={{ flex: 1, fontSize: 17, fontWeight: 800, color: NAVY }}>{t('calcSheetTitle')}</span>
-              <span style={{ fontSize: 10, color: TEXT_S }}>{new Date(sheet.ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</span>
-            </div>
-            <LedgerCard steps={sheet.steps} />
-            <TotalCard value={sheet.res} />
-            <button style={{ height: 50, backgroundColor: CARD, border: `2px solid ${NAVY}`, borderRadius: 8, color: NAVY, fontSize: 15, fontWeight: 800, cursor: 'pointer' }} onClick={handleAddMoreFromSheet}>
+            <LedgerCard steps={steps} editIdx={editIdx} onRowClick={openEditor} editor={editor} maxHeight={editIdx !== null ? 360 : 196} />
+            <TotalCard value={computeRes(steps)} />
+            <button style={{ ...bottomBtn(true), backgroundColor: CARD, border: `2px solid ${NAVY}`, color: NAVY }} onClick={() => openEditor(steps.length)}>
               + {t('calcAddMore')}
             </button>
-            <button style={{ height: 38, backgroundColor: SURFACE, border: `1px solid ${BORDER}`, borderRadius: 8, color: TEXT_S, fontSize: 13, fontWeight: 800, cursor: 'pointer' }} onClick={clearAll}>
+            <button style={{ ...bottomBtn(false), backgroundColor: SURFACE, border: `1px solid ${BORDER}`, color: TEXT_S }} onClick={clearAll}>
               {t('calcNew')}
             </button>
           </>
         )}
 
-        {/* ── Chain view: = Calculate total ── */}
-        {view === 'chain' && (
-          <button style={actionBtn(canAdd, true)} onClick={() => { if (canAdd) handleCalculate(); }}>
-            = {t('calcCalcTotal')}
-          </button>
-        )}
-
         {/* ── All Calculations ── */}
-        <button style={{ height: 42, backgroundColor: BLUE_D, border: `1px solid ${BLUE}`, borderRadius: 8, fontSize: 14, fontWeight: 800, color: BLUE_A, cursor: 'pointer' }}
+        <button style={{ ...bottomBtn(false), backgroundColor: BLUE_D, border: `1px solid ${BLUE}`, color: BLUE_A }}
           onClick={() => setShowAllCalcs(true)}>{t('allCalcs')}</button>
       </div>
 
